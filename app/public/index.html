@@ -1,0 +1,715 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Rewind Stories Photobooth</title>
+  <style>
+    :root {
+      --bg-dark: #F9E9DD;
+      --accent-amber: #774606;
+      --card-sand: #F4D2AF;
+      --surface-cream: #031C16;
+      --edge-pad: clamp(20px, 2.4vw, 36px);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; -webkit-tap-highlight-color: transparent; }
+    body {
+      background: var(--bg-dark);
+      color: var(--surface-cream);
+      height: 100dvh;
+      width: 100vw;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    header {
+      height: clamp(78px, 10vh, 94px);
+      padding: 0 var(--edge-pad);
+      background: var(--bg-dark);
+      border-bottom: 1px solid rgba(3, 28, 22, 0.14);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-shrink: 0;
+    }
+    .brand-logo {
+      height: clamp(54px, 6.8vh, 70px);
+      width: auto;
+      max-width: 240px;
+      object-fit: contain;
+      display: block;
+    }
+    .status-pills { display: flex; gap: 10px; align-items: center; }
+    .pill {
+      font-size: clamp(12px, 1.1vw, 13.5px);
+      font-weight: 700;
+      padding: 7px 15px;
+      border-radius: 99px;
+      background: rgba(3, 28, 22, 0.1);
+      color: var(--surface-cream);
+      letter-spacing: 0.2px;
+    }
+    .pill.ok { background: rgba(20, 83, 45, 0.9); color: #bbf7d0; border: 1px solid rgba(34, 197, 94, 0.6); }
+    .pill.sim { background: rgba(120, 53, 15, 0.9); color: #fde68a; border: 1px solid rgba(245, 158, 11, 0.6); }
+    .pill.err { background: rgba(127, 29, 29, 0.9); color: #fecaca; border: 1px solid rgba(239, 68, 68, 0.6); }
+
+    .screen {
+      display: none;
+      flex: 1;
+      min-height: 0;
+      width: 100%;
+      padding: clamp(16px, 2.2vh, 26px) var(--edge-pad);
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      animation: fadeIn 0.25s ease;
+    }
+    .screen.active { display: flex; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+
+    .btn {
+      padding: 15px 36px;
+      border-radius: 999px;
+      border: none;
+      font-size: clamp(18px, 1.7vw, 21px);
+      font-weight: 800;
+      cursor: pointer;
+      transition: transform 0.12s ease, opacity 0.15s ease;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+    }
+    .btn:active { transform: scale(0.96); }
+    .btn:disabled { opacity: 0.38; cursor: not-allowed; }
+    .btn-primary { background: var(--accent-amber); color: #F9E9DD; border: 2px solid var(--card-sand); }
+    .btn-sand { background: var(--card-sand); color: #031C16; border: 2px solid var(--accent-amber); }
+
+    /* LAYAR 1: HOME PAGE */
+    #screen-welcome { text-align: center; gap: clamp(20px, 3vh, 30px); }
+    .welcome-logo { width: clamp(270px, 34vw, 420px); max-width: 78vw; }
+    .welcome-title { font-size: clamp(38px, 5vw, 58px); font-weight: 900; color: var(--surface-cream); letter-spacing: -0.5px; }
+    .welcome-sub { font-size: clamp(17px, 1.9vw, 22px); color: var(--accent-amber); margin-top: -10px; font-weight: 700; }
+    .btn-snap-home {
+      font-size: clamp(22px, 2.4vw, 28px);
+      padding: clamp(18px, 2.4vh, 24px) clamp(54px, 6vw, 76px);
+      box-shadow: 0 14px 36px rgba(3, 28, 22, 0.25);
+    }
+
+    /* LAYAR 2: TAKE PHOTO */
+    #screen-capture.active {
+      display: grid;
+      grid-template-columns: 1fr clamp(300px, 33vw, 460px);
+      grid-template-rows: 1fr auto;
+      column-gap: clamp(18px, 2.4vw, 32px);
+      row-gap: clamp(14px, 2vh, 20px);
+      align-items: stretch;
+    }
+
+    .camera-stage {
+      grid-column: 1 / 2;
+      grid-row: 1 / 2;
+      width: 100%;
+      height: 100%;
+      min-height: 0;
+      background: #07261e;
+      border-radius: 22px;
+      position: relative;
+      overflow: hidden;
+      border: 2.5px solid var(--surface-cream);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 18px 42px rgba(3, 28, 22, 0.2);
+    }
+    #webcamVideo {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transform: scaleX(-1);
+      display: none;
+    }
+    #liveViewImg {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    #countdownOverlay {
+      position: absolute;
+      font-size: clamp(110px, 16vw, 170px);
+      font-weight: 900;
+      color: #F9E9DD;
+      text-shadow: 0 8px 30px rgba(3, 28, 22, 0.9);
+      display: none;
+      z-index: 6;
+    }
+    .stage-banner {
+      position: absolute;
+      top: 18px;
+      left: 18px;
+      background: rgba(3, 28, 22, 0.88);
+      backdrop-filter: blur(6px);
+      border: 1px solid rgba(244, 210, 175, 0.65);
+      padding: 8px 18px;
+      border-radius: 99px;
+      font-size: clamp(13px, 1.2vw, 15px);
+      font-weight: 700;
+      color: var(--card-sand);
+      z-index: 5;
+    }
+
+    .capture-actions {
+      grid-column: 1 / 2;
+      grid-row: 2 / 3;
+      display: flex;
+      gap: clamp(18px, 2.5vw, 32px);
+      justify-content: center;
+      align-items: center;
+      width: 100%;
+    }
+    .capture-actions .btn {
+      flex: 1;
+      max-width: 240px;
+      padding: clamp(12px, 1.6vh, 16px) 28px;
+    }
+
+    .collage-frame {
+      grid-column: 2 / 3;
+      grid-row: 1 / 2;
+      width: 100%;
+      height: 100%;
+      min-height: 0;
+      background: var(--surface-cream);
+      border: 2.5px solid var(--accent-amber);
+      border-radius: 22px;
+      padding: clamp(12px, 1.5vh, 16px) clamp(12px, 1.5vh, 16px) clamp(24px, 3.2vh, 34px) clamp(12px, 1.5vh, 16px);
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      grid-template-rows: 1.05fr 1fr;
+      gap: clamp(10px, 1.2vh, 14px);
+      box-shadow: 0 18px 42px rgba(3, 28, 22, 0.25);
+    }
+    .photo-slot {
+      background: #0a362b;
+      border: 2px solid rgba(244, 210, 175, 0.45);
+      border-radius: 10px;
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background 0.15s ease, box-shadow 0.15s ease;
+    }
+    #slotBox0 { grid-column: 1 / 3; }
+    #slotBox1 { grid-column: 1 / 2; }
+    #slotBox2 { grid-column: 2 / 3; }
+
+    .photo-slot.active-slot {
+      background: var(--card-sand);
+      border: 3px solid var(--accent-amber);
+      box-shadow: 0 0 0 3px rgba(244, 210, 175, 0.35);
+    }
+    .photo-slot img { width: 100%; height: 100%; object-fit: cover; display: none; }
+    .photo-slot .slot-label { font-weight: 800; color: var(--card-sand); font-size: clamp(15px, 1.4vw, 18px); }
+    .photo-slot.active-slot .slot-label { color: var(--accent-amber); }
+
+    /* LAYAR 3: PREVIEW 1 FOTO CETAK 4R + QR CODE */
+    #screen-result {
+      flex-direction: row;
+      gap: clamp(24px, 4vw, 56px);
+      align-items: center;
+      justify-content: center;
+    }
+    .result-left { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+    .result-preview-box {
+      background: var(--surface-cream);
+      padding: clamp(10px, 1.5vh, 16px);
+      border-radius: 20px;
+      box-shadow: 0 18px 40px rgba(3, 28, 22, 0.25);
+    }
+    #final4RImg { max-height: 62dvh; border-radius: 10px; display: block; }
+
+    .pick-print-bar {
+      display: flex;
+      gap: 8px;
+      background: rgba(3, 28, 22, 0.12);
+      padding: 6px;
+      border-radius: 14px;
+    }
+    .pick-btn {
+      padding: 8px 16px;
+      border-radius: 10px;
+      border: none;
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+      background: transparent;
+      color: var(--surface-cream);
+    }
+    .pick-btn.active { background: var(--surface-cream); color: #F9E9DD; }
+
+    .result-panel {
+      width: clamp(340px, 34vw, 430px);
+      background: var(--surface-cream);
+      color: #F9E9DD;
+      border-radius: 24px;
+      padding: clamp(20px, 2.8vh, 28px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: clamp(10px, 1.5vh, 14px);
+      box-shadow: 0 18px 40px rgba(3, 28, 22, 0.25);
+    }
+    .result-panel h2 { font-size: clamp(24px, 2.4vw, 28px); font-weight: 900; line-height: 1.2; }
+    .qr-wrapper { background: #fff; padding: 12px; border-radius: 18px; border: 3px solid var(--card-sand); }
+    .qr-wrapper img { width: clamp(160px, 18vh, 195px); height: clamp(160px, 18vh, 195px); display: block; }
+    .result-note { font-size: 13.5px; font-weight: 700; color: var(--card-sand); }
+    .result-actions { width: 100%; display: flex; flex-direction: column; gap: 10px; margin-top: 4px; }
+    .result-actions .btn { width: 100%; padding: 14px; font-size: 17px; border-radius: 16px; }
+
+    @media (max-width: 900px) and (orientation: portrait) {
+      #screen-capture.active {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        gap: 16px;
+      }
+      .camera-stage { flex: 1; width: 100%; }
+      .collage-frame { width: auto; height: 26dvh; aspect-ratio: 3 / 3.8; padding: 10px 10px 20px 10px; }
+      #screen-result { flex-direction: column; gap: 18px; }
+      #final4RImg { max-height: 36dvh; }
+      .result-panel { width: 90%; }
+    }
+
+    #flash { position: fixed; inset: 0; background: #fff; opacity: 0; pointer-events: none; transition: opacity 0.15s ease-out; z-index: 999; }
+  </style>
+</head>
+<body>
+  <div id="flash"></div>
+
+  <header>
+    <img src="/logo-hitam.png" alt="Rewind Stories" class="brand-logo" onerror="this.style.display='none'" />
+    <div class="status-pills">
+      <span id="camPill" class="pill sim">Memuat Webcam...</span>
+      <span id="serverPill" class="pill sim">Menyambungkan...</span>
+    </div>
+  </header>
+
+  <section id="screen-welcome" class="screen active">
+    <img src="/logo-hitam.png" alt="Rewind Stories" class="welcome-logo" onerror="this.style.display='none'" />
+    <h1 class="welcome-title">Rewind Photobooth</h1>
+    <p class="welcome-sub">1 Cetak Kertas 4R + 3 Pose Soft File Digital</p>
+    <button id="letsSnapHomeBtn" class="btn btn-primary btn-snap-home" disabled>Let's Snap!</button>
+  </section>
+
+  <section id="screen-capture" class="screen">
+    <div class="camera-stage">
+      <span id="activePoseBanner" class="stage-banner">Foto 1 dari 3</span>
+      <video id="webcamVideo" autoplay playsinline muted></video>
+      <img id="liveViewImg" alt="Preview Kamera" />
+      <canvas id="captureCanvas" style="display:none;"></canvas>
+      <div id="countdownOverlay">3</div>
+    </div>
+
+    <div class="collage-frame">
+      <div class="photo-slot active-slot" data-slot="0" id="slotBox0">
+        <span class="slot-label">1</span>
+        <img id="slotImg0" alt="Pose 1" />
+      </div>
+      <div class="photo-slot" data-slot="1" id="slotBox1">
+        <span class="slot-label">2</span>
+        <img id="slotImg1" alt="Pose 2" />
+      </div>
+      <div class="photo-slot" data-slot="2" id="slotBox2">
+        <span class="slot-label">3</span>
+        <img id="slotImg2" alt="Pose 3" />
+      </div>
+    </div>
+
+    <div class="capture-actions">
+      <button id="replaceBtn" class="btn btn-sand">Snap</button>
+      <button id="nextBtn" class="btn btn-primary" disabled>Next</button>
+    </div>
+  </section>
+
+  <section id="screen-result" class="screen">
+    <div class="result-left">
+      <div class="result-preview-box">
+        <img id="final4RImg" alt="Preview Cetak 4R" />
+      </div>
+      <div class="pick-print-bar">
+        <button class="pick-btn active" data-print-idx="0">Cetak Foto 1</button>
+        <button class="pick-btn" data-print-idx="1">Cetak Foto 2</button>
+        <button class="pick-btn" data-print-idx="2">Cetak Foto 3</button>
+      </div>
+    </div>
+
+    <div class="result-panel">
+      <h2>Grab Your<br/>Soft Files Here!</h2>
+      <div class="qr-wrapper">
+        <img id="qrCodeImg" src="/qr-code.png" alt="QR Code">
+      </div>
+      <p class="result-note">Scan QR di atas untuk ambil semua 3 soft file foto kamu</p>
+      <div class="result-actions">
+        <button id="printBtn" class="btn btn-sand">Print (1 Foto Kertas 4R)</button>
+        <button id="homeBtn" class="btn btn-sand">Back to Home</button>
+      </div>
+    </div>
+  </section>
+
+  <script>
+    const screens = {
+      welcome: document.getElementById('screen-welcome'),
+      capture: document.getElementById('screen-capture'),
+      result: document.getElementById('screen-result')
+    };
+
+    function showScreen(name) {
+      Object.values(screens).forEach(function(s) {
+        s.classList.remove('active');
+      });
+      screens[name].classList.add('active');
+    }
+
+    const serverPill = document.getElementById('serverPill');
+    const camPill = document.getElementById('camPill');
+    const letsSnapHomeBtn = document.getElementById('letsSnapHomeBtn');
+    const webcamVideo = document.getElementById('webcamVideo');
+    const liveViewImg = document.getElementById('liveViewImg');
+    const captureCanvas = document.getElementById('captureCanvas');
+    const countdownOverlay = document.getElementById('countdownOverlay');
+    const activePoseBanner = document.getElementById('activePoseBanner');
+    const flashEl = document.getElementById('flash');
+
+    const replaceBtn = document.getElementById('replaceBtn');
+    const nextBtn = document.getElementById('nextBtn');
+    const final4RImg = document.getElementById('final4RImg');
+    const printBtn = document.getElementById('printBtn');
+    const homeBtn = document.getElementById('homeBtn');
+    const pickBtns = document.querySelectorAll('.pick-btn');
+
+    let activeSlot = 0;
+    let capturedFiles = [null, null, null];
+    let capturedImages = [null, null, null];
+    let uploadedOk = [false, false, false];
+    let isCapturing = false;
+    let usingWebcam = false;
+    let ws = null;
+
+    function setServerOnline(online) {
+      if (online) {
+        serverPill.textContent = 'System Online';
+        serverPill.className = 'pill ok';
+        letsSnapHomeBtn.disabled = false;
+      } else {
+        serverPill.textContent = 'Server Terputus';
+        serverPill.className = 'pill err';
+        letsSnapHomeBtn.disabled = true;
+      }
+    }
+
+    async function checkServerHealth() {
+      try {
+        const res = await fetch('/api/ping', { cache: 'no-store' });
+        if (res.ok) {
+          setServerOnline(true);
+          return;
+        }
+      } catch (e) {}
+      setServerOnline(false);
+    }
+
+    function connectWebSocket() {
+      try {
+        ws = new WebSocket('ws://' + location.host);
+        ws.onopen = function() {
+          setServerOnline(true);
+        };
+        ws.onclose = function() {
+          checkServerHealth();
+          setTimeout(connectWebSocket, 1500);
+        };
+        ws.onerror = function() {
+          try { ws.close(); } catch (e) {}
+        };
+        ws.onmessage = function(event) {
+          const data = JSON.parse(event.data);
+          if (data.type === 'PHOTO_CAPTURED') {
+            uploadedOk[data.slotIndex] = true;
+            applyCapturedPreview(data.slotIndex, data.filename, data.previewBase64);
+          }
+        };
+      } catch (e) {
+        setTimeout(connectWebSocket, 1500);
+      }
+    }
+
+    checkServerHealth();
+    connectWebSocket();
+    setInterval(checkServerHealth, 2500);
+
+    async function safeJsonFetch(url, options) {
+      const resp = await fetch(url, options || {});
+      const rawText = await resp.text();
+      let data;
+      try {
+        data = JSON.parse(rawText);
+      } catch (e) {
+        throw new Error('Server belum ter-update! Pastikan server.js sudah di-save (Ctrl+S), lalu klik 2x start-booth.bat.');
+      }
+      if (!resp.ok || !data.ok) {
+        throw new Error(data.error || ('Error server (' + resp.status + ')'));
+      }
+      return data;
+    }
+
+    async function initLaptopWebcam() {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        fallbackToSim();
+        return;
+      }
+
+      try {
+        const streamPromise = navigator.mediaDevices.getUserMedia({
+          video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'user' },
+          audio: false
+        });
+        const timeoutPromise = new Promise(function(_, reject) {
+          setTimeout(function() {
+            reject(new Error('Timeout webcam'));
+          }, 4000);
+        });
+        const stream = await Promise.race([streamPromise, timeoutPromise]);
+
+        webcamVideo.srcObject = stream;
+        await webcamVideo.play().catch(function() {});
+        webcamVideo.style.display = 'block';
+        liveViewImg.style.display = 'none';
+        usingWebcam = true;
+        camPill.textContent = 'Webcam Laptop Aktif';
+        camPill.className = 'pill ok';
+      } catch (e) {
+        fallbackToSim();
+      }
+    }
+
+    function fallbackToSim() {
+      usingWebcam = false;
+      webcamVideo.style.display = 'none';
+      liveViewImg.style.display = 'block';
+      camPill.textContent = 'Mode Simulasi';
+      camPill.className = 'pill sim';
+      refreshFallbackView();
+    }
+
+    function refreshFallbackView() {
+      if (usingWebcam) return;
+      liveViewImg.src = '/liveview?t=' + Date.now();
+      setTimeout(refreshFallbackView, 350);
+    }
+
+    initLaptopWebcam();
+
+    function applyCapturedPreview(idx, filename, previewSrc) {
+      capturedFiles[idx] = filename;
+      capturedImages[idx] = previewSrc;
+
+      const imgEl = document.getElementById('slotImg' + idx);
+      const boxEl = document.getElementById('slotBox' + idx);
+      imgEl.src = previewSrc;
+      imgEl.style.display = 'block';
+      boxEl.querySelector('.slot-label').style.display = 'none';
+
+      isCapturing = false;
+      activePoseBanner.textContent = 'Foto ' + (idx + 1) + ' Tersimpan';
+      updateCaptureButtons();
+    }
+
+    function selectSlot(idx) {
+      activeSlot = idx;
+      for (let i = 0; i < 3; i++) {
+        document.getElementById('slotBox' + i).classList.toggle('active-slot', i === idx);
+      }
+      activePoseBanner.textContent = 'Foto ' + (idx + 1) + ' dari 3';
+      updateCaptureButtons();
+    }
+
+    function updateCaptureButtons() {
+      const hasPhotoInActive = capturedFiles[activeSlot] !== null;
+      replaceBtn.disabled = isCapturing;
+      replaceBtn.textContent = hasPhotoInActive ? 'Replace' : 'Snap';
+      nextBtn.disabled = isCapturing || !hasPhotoInActive;
+    }
+
+    for (let i = 0; i < 3; i++) {
+      (function(slotIndex) {
+        document.getElementById('slotBox' + slotIndex).addEventListener('click', function() {
+          if (!isCapturing) selectSlot(slotIndex);
+        });
+      })(i);
+    }
+
+    function sleep(ms) {
+      return new Promise(function(r) {
+        setTimeout(r, ms);
+      });
+    }
+
+    async function takePhotoForActiveSlot() {
+      if (isCapturing) return;
+      isCapturing = true;
+      const slot = activeSlot;
+      uploadedOk[slot] = false;
+      updateCaptureButtons();
+
+      countdownOverlay.style.display = 'block';
+      for (let c = 3; c >= 1; c--) {
+        countdownOverlay.textContent = c;
+        activePoseBanner.textContent = 'Bersiap Foto ' + (slot + 1) + '... (' + c + ')';
+        await sleep(1000);
+      }
+
+      countdownOverlay.style.display = 'none';
+      activePoseBanner.textContent = 'Jepret!';
+      flashEl.style.opacity = '1';
+      setTimeout(function() {
+        flashEl.style.opacity = '0';
+      }, 150);
+
+      if (usingWebcam && webcamVideo.videoWidth > 0) {
+        captureCanvas.width = webcamVideo.videoWidth;
+        captureCanvas.height = webcamVideo.videoHeight;
+        const ctx = captureCanvas.getContext('2d');
+        ctx.save();
+        ctx.translate(captureCanvas.width, 0);
+        ctx.scale(-1, 1);
+        ctx.drawImage(webcamVideo, 0, 0, captureCanvas.width, captureCanvas.height);
+        ctx.restore();
+
+        const dataUrl = captureCanvas.toDataURL('image/jpeg', 0.9);
+        const filename = 'webcam-pose' + (slot + 1) + '-' + Date.now() + '.jpg';
+
+        applyCapturedPreview(slot, filename, dataUrl);
+
+        safeJsonFetch('/api/upload-photo', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ slotIndex: slot, filename: filename, imageBase64: dataUrl })
+        })
+          .then(function() { uploadedOk[slot] = true; })
+          .catch(function() { uploadedOk[slot] = false; });
+      } else if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({
+          type: 'TRIGGER_SHUTTER',
+          slotIndex: slot
+        }));
+      }
+    }
+
+    letsSnapHomeBtn.addEventListener('click', function() {
+      if (!usingWebcam) initLaptopWebcam();
+      capturedFiles = [null, null, null];
+      capturedImages = [null, null, null];
+      uploadedOk = [false, false, false];
+      for (let i = 0; i < 3; i++) {
+        const imgEl = document.getElementById('slotImg' + i);
+        imgEl.style.display = 'none';
+        imgEl.src = '';
+        document.getElementById('slotBox' + i).querySelector('.slot-label').style.display = 'block';
+      }
+      selectSlot(0);
+      showScreen('capture');
+    });
+
+    replaceBtn.addEventListener('click', takePhotoForActiveSlot);
+
+    nextBtn.addEventListener('click', async function() {
+      if (isCapturing || capturedFiles[activeSlot] === null) return;
+
+      const nextEmpty = capturedFiles.findIndex(function(f) { return f === null; });
+      if (nextEmpty !== -1) {
+        selectSlot(nextEmpty);
+        return;
+      }
+
+      nextBtn.disabled = true;
+      nextBtn.textContent = 'Loading...';
+      activePoseBanner.textContent = 'Menyusun Preview 4R & QR Code...';
+
+      try {
+        const fallbackImages = capturedImages.map(function(img, i) {
+          return uploadedOk[i] ? null : img;
+        });
+
+        const data = await safeJsonFetch('/api/finalize', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ files: capturedFiles, images: fallbackImages })
+        });
+
+        final4RImg.src = data.printPreviewUrl;
+        pickBtns.forEach(function(b, i) {
+          b.classList.toggle('active', i === 0);
+        });
+        printBtn.disabled = false;
+        printBtn.textContent = 'Print (1 Foto Kertas 4R)';
+
+        nextBtn.disabled = false;
+        nextBtn.textContent = 'Next';
+        showScreen('result');
+      } catch (err) {
+        alert(err.message);
+        nextBtn.disabled = false;
+        nextBtn.textContent = 'Next';
+        activePoseBanner.textContent = 'Foto 3 Tersimpan';
+      }
+    });
+
+    pickBtns.forEach(function(btn) {
+      btn.addEventListener('click', async function() {
+        const idx = Number(btn.dataset.printIdx);
+        pickBtns.forEach(function(b) {
+          b.classList.remove('active');
+        });
+        btn.classList.add('active');
+
+        try {
+          const data = await safeJsonFetch('/api/select-print', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ photoIndex: idx })
+          });
+          final4RImg.src = data.printPreviewUrl;
+        } catch (err) {
+          alert(err.message);
+        }
+      });
+    });
+
+    printBtn.addEventListener('click', async function() {
+      printBtn.disabled = true;
+      printBtn.textContent = 'Memproses Cetak 4R...';
+      try {
+        const data = await safeJsonFetch('/api/print', { method: 'POST' });
+        printBtn.textContent = data.message || 'Selesai!';
+      } catch (err) {
+        printBtn.textContent = err.message || 'Gagal Cetak';
+      }
+      setTimeout(function() {
+        printBtn.disabled = false;
+        printBtn.textContent = 'Print Lagi (Kertas 4R)';
+      }, 2500);
+    });
+
+    homeBtn.addEventListener('click', function() {
+      nextBtn.textContent = 'Next';
+      showScreen('welcome');
+    });
+  </script>
+</body>
+</html>
